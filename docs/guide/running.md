@@ -21,7 +21,7 @@ An option that takes a value reads the next argument. An unknown option is repor
 | `--pack FILE` | Mounts this main pack instead of `data/<id>/main.zpk`. The render pack is looked for beside it |
 | `--mod PATH` | Mounts a mod (a folder or a pack with a `mod.toml`) above the active mods for this run. May repeat, and the last one named is on top |
 | `--dump-textures DIR` | Writes every picture the game draws from its textures below `DIR` for this run, in the layout of a mod folder, below `textures/` at the game path of the file it comes from, with an index (`files.dump_textures`, see [Image replacement](#image-replacement)) |
-| `--start-unsupported` | Starts the game from data of a release whose program the game's code does not play (Episode I Reloaded or a Japanese disc of Episode II, for example), which is otherwise refused. For experts: the game may fail with such data |
+| `--start-unsupported` | Starts the game from data of a release whose program the game's code does not play (Episode I Reloaded or a European disc of Episode II, for example), which is otherwise refused. For experts: the game may fail with such data |
 | `--set KEY=VALUE` | Sets a setting for this run only, without writing it to the settings file. May repeat |
 | `--game-arg KEY=VALUE` | Passes an argument to the game module itself. May repeat. [Automated runs of Episode I](../x1/automated-runs.md) lists those of Episode I |
 

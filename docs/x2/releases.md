@@ -1,6 +1,6 @@
 # Releases
 
-Episode II came out on several two-disc releases, and each release runs a program of its own (see [disc conversion](conversion.md#identification) for the list). The module's code plays two of them: the North American release (`SLUS-20892` / `SLUS-21133`, program `SLUS-20892`) and the Japanese release (`SLPS-25368` / `SLPS-25369`, program `SLPS-25368`). There is one game code for both. Where the Japanese program does something else, the code asks which release the data are of and takes the Japanese path there; everything else is shared. A disc of another release is converted, and the game does not start from it unless the program is started with `--start-unsupported`.
+Episode II came out on several two-disc releases (see [disc conversion](conversion.md#identification) for the list). The module's code plays two of them: the North American release (`SLUS-20892` / `SLUS-21133`, program `SLUS-20892`) and the Japanese release (`SLPS-25368` / `SLPS-25369`, program `SLPS-25368`). The Japanese Premium Box (`SLPS-25366` and `SLPS-25367`) uses that same Japanese program and save folder. There is one game code for both. Where the Japanese program does something else, the code asks which release the data are of and takes the Japanese path there; everything else is shared. A disc of another release is converted, and the game does not start from it unless the program is started with `--start-unsupported`.
 
 [← Back to Episode II](README.md)
 

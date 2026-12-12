@@ -8,7 +8,7 @@ This guide follows those steps for *Xenosaga Episode I*. It is written for someo
 
 ## What you need
 
-You need your own disc of the game. Each episode plays from its North American release (`SLUS-20469` for Episode I; `SLUS-20892` and `SLUS-21133` for Episode II; `SLUS-21389` and `SLUS-21417` for Episode III) and from its Japanese release (`SLPS-29002`, `SLPS-25368` / `SLPS-25369`, `SLPS-25640` / `SLPS-25641`). For two-disc games, convert each disc one by one into the same folder (see [With the launcher](#with-the-launcher)). Modified versions of those discs that keep their program play too, such as an Undub that puts Japanese voices on the North American discs. The disc can be given in any of these forms:
+You need your own disc of the game. Each episode plays from its North American release (`SLUS-20469` for Episode I; `SLUS-20892` and `SLUS-21133` for Episode II; `SLUS-21389` and `SLUS-21417` for Episode III) and from its Japanese release (`SLPS-29002`, `SLPS-25368` / `SLPS-25369` or Premium Box `SLPS-25366` / `SLPS-25367`, `SLPS-25640` / `SLPS-25641`). For two-disc games, convert each disc one by one into the same folder (see [With the launcher](#with-the-launcher)). Modified versions of those discs that keep their program play too, such as an Undub that puts Japanese voices on the North American discs. The disc can be given in any of these forms:
 
 | Form | Notes |
 | --- | --- |
@@ -22,9 +22,9 @@ The converter identifies the disc before it writes anything, by its structure: t
 | Disc | What happens |
 | --- | --- |
 | A North American disc, or a version of it the program knows (Episode I: the Undub v1.0b) | Converted, and the game plays from it |
-| A Japanese disc of Episode I (`SLPS-29002`), Episode II (`SLPS-25368` / `SLPS-25369`) or Episode III (`SLPS-25640` / `SLPS-25641`) | Converted, and the game plays from it. See [Episode I](../x1/releases.md), [Episode II](../x2/releases.md) and [Episode III](../x3/releases.md) releases |
+| A Japanese disc of Episode I (`SLPS-29002`), Episode II (`SLPS-25368` / `SLPS-25369` or Premium Box `SLPS-25366` / `SLPS-25367`) or Episode III (`SLPS-25640` / `SLPS-25641`) | Converted, and the game plays from it. See [Episode I](../x1/releases.md), [Episode II](../x2/releases.md) and [Episode III](../x3/releases.md) releases |
 | Another version of a supported disc (such as an Undub), with the same program and the game's files | Converted with a notice that the program was not tested with it, and the game plays from it |
-| A disc of another release (Episode I Reloaded, European discs, Asian discs, Japanese box/budget reissues) | Recognised and converted, but the game does not start from it: the game's code plays the programs named above, and another release's program can differ. The launcher says so in the game's section |
+| A disc of another release (Episode I Reloaded, European discs, Asian discs, Japanese budget reissues and other unsupported box sets) | Recognised and converted, but the game does not start from it: the game's code plays the programs named above, and another release's program can differ. The launcher says so in the game's section |
 | A disc that misses files the game needs, or whose archives cannot be read | Refused, with a list of what is missing |
 
 `zconv identify <disc>` tells what a disc is without converting it. The saves belong to the program: every version of one program shares them, and the saves of another release are kept apart.

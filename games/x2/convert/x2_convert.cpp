@@ -25,7 +25,7 @@ namespace x2 {
 
 namespace {
 
-/* The releases of the game, two discs each, both with the program of the first disc's code.
+/* The releases of the game, two discs each, both sharing one program.
  * Sources:
  *   SLUS-20892, SLUS-21133  the North American discs, whose program the module's code follows; the
  *                           program's card folder is BASLUS-20892Xeno2.
@@ -40,8 +40,8 @@ const zgc::Release kReleases[] = {
     {"SLUS_211.33", "SLUS-21133", "SLUS-20892", "North America", 1},
     {"SLPS_253.68", "SLPS-25368", "SLPS-25368", "Japan", 0},
     {"SLPS_253.69", "SLPS-25369", "SLPS-25368", "Japan", 1},
-    {"SLPS_253.66", "SLPS-25366", "SLPS-25366", "Japan (premium box)", 0},
-    {"SLPS_253.67", "SLPS-25367", "SLPS-25366", "Japan (premium box)", 1},
+    {"SLPS_253.66", "SLPS-25366", "SLPS-25368", "Japan (premium box)", 0},
+    {"SLPS_253.67", "SLPS-25367", "SLPS-25368", "Japan (premium box)", 1},
     {"SLPS_732.24", "SLPS-73224", "SLPS-73224", "Japan (reissue)", 0},
     {"SLPS_732.25", "SLPS-73225", "SLPS-73224", "Japan (reissue)", 1},
     {"SLES_820.34", "SLES-82034", "SLES-82034", "Europe", 0},
@@ -50,7 +50,10 @@ const zgc::Release kReleases[] = {
     {"SCES_820.35", "SCES-82035", "SCES-82034", "Europe", 1},
 };
 
-/* The catalog of known variants (Variant in x2_convert.h). */
+/* The catalog of known variants (Variant in x2_convert.h).
+ * The Premium Box has distinct serials but matches the Japanese boot program
+ * and both archive directory fingerprints on each disc. Keep the serials in
+ * the catalog while sharing the runtime, fonts and save namespace. */
 const Variant kVariants[] = {
     {"SLUS-20892",
      "SLUS_208.92",
@@ -72,6 +75,18 @@ const Variant kVariants[] = {
      {8233, 233}},
     {"SLPS-25369",
      "SLPS_253.69",
+     "c5b3aa2db8825ed3d0e1f013eb2d3e18",
+     2,
+     {"5737a9e1cf952f6c34a61e2ce7bb65ee", "f25997992deca3540f4032e48a771327"},
+     {8233, 192}},
+    {"SLPS-25366",
+     "SLPS_253.66",
+     "c5b3aa2db8825ed3d0e1f013eb2d3e18",
+     1,
+     {"5737a9e1cf952f6c34a61e2ce7bb65ee", "76a3c380c6829e3fdbd53f1600095fe0"},
+     {8233, 233}},
+    {"SLPS-25367",
+     "SLPS_253.67",
      "c5b3aa2db8825ed3d0e1f013eb2d3e18",
      2,
      {"5737a9e1cf952f6c34a61e2ce7bb65ee", "f25997992deca3540f4032e48a771327"},

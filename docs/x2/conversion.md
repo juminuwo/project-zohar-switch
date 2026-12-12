@@ -20,13 +20,13 @@ The tag is the disc number that the file system selects (`zfs_set_disc`). The fi
 
 ## Identification
 
-A disc is recognised by its structure, not by hashes. `identify` reads the name of the disc's boot program and looks it up in the table of the game's releases (`kReleases` in `x2_convert.cpp`). Each release has two discs, and both carry the program of the first disc's product code, which is the label of the release's program. The table and the sources of its codes:
+A disc is recognised by its structure, not by hashes. `identify` reads the name of the disc's boot program and looks it up in the table of the game's releases (`kReleases` in `x2_convert.cpp`). Both discs of each release share one program. The two Japanese editions with matching programs share the same label. The table and the sources of its codes:
 
 | Discs | Program | Region | Source |
 | --- | --- | --- | --- |
 | SLUS-20892, SLUS-21133 | SLUS-20892 | North America | Supported; the program's card folder is `BASLUS-20892Xeno2` |
 | SLPS-25368, SLPS-25369 | SLPS-25368 | Japan | Supported ([releases](releases.md)); the program's card folder is `BISLPS-25368Xeno2` |
-| SLPS-25366, SLPS-25367 | SLPS-25366 | Japan, premium box | Public serial databases |
+| SLPS-25366, SLPS-25367 | SLPS-25368 | Japan, Premium Box | Boot program and archive directories match the standard Japanese discs |
 | SLPS-73224, SLPS-73225 | SLPS-73224 | Japan, budget reissue | Public serial databases |
 | SLES-82034, SLES-82035 | SLES-82034 | Europe | Public serial databases |
 | SCES-82034, SCES-82035 | SCES-82034 | Europe | One listing gives this prefix for the same numbers: uncertain, so both are listed |
@@ -39,8 +39,10 @@ The hashes come last. The boot program's hash, the story group and the hashes of
 | --- | --- | --- | --- | --- |
 | `SLUS-20892` | `SLUS_208.92` | 1 | 8605 | 233 |
 | `SLUS-21133` | `SLUS_211.33` | 2 | 8605 | 192 |
-| `SLPS-25368` | `SLPS_253.68` | 1 | 7116 | 233 |
-| `SLPS-25369` | `SLPS_253.69` | 2 | 7116 | 192 |
+| `SLPS-25368` | `SLPS_253.68` | 1 | 8233 | 233 |
+| `SLPS-25369` | `SLPS_253.69` | 2 | 8233 | 192 |
+| `SLPS-25366` | `SLPS_253.66` | 1 | 8233 | 233 |
+| `SLPS-25367` | `SLPS_253.67` | 2 | 8233 | 192 |
 
 Both discs have the same hash for the boot program and for group 0. They differ in the hash of the story group. A complete disc that no entry names is converted as untested, and its notes list the hashes that differ.
 
@@ -48,7 +50,7 @@ The program of the data keys the saves ([saves](saves.md)). The common pack's ma
 
 ### A disc of another program
 
-The module's code plays the North American (`SLUS-20892`) and standard Japanese (`SLPS-25368`) programs ([releases](releases.md)). Another release's program (such as the European discs or Japanese box/budget reissues) can differ in its code and in its data. For such a disc the structure check is that its archive groups open and parse. Its packs are converted, the launcher says that the game's code does not follow its program and offers no Play button, and a session refuses the data (`session.start.unsupported_program`) unless the program is started with `--start-unsupported`.
+The module's code plays the North American (`SLUS-20892`) and standard Japanese (`SLPS-25368`) programs ([releases](releases.md)). Another release's program (such as the European discs or Japanese budget reissues) can differ in its code and in its data. For such a disc the structure check is that its archive groups open and parse. Its packs are converted, the launcher says that the game's code does not follow its program and offers no Play button, and a session refuses the data (`session.start.unsupported_program`) unless the program is started with `--start-unsupported`.
 
 Playing such a release needs: the differences of its program from the North American one, ported into the module as a variant of the code that the program of the data selects; its text read in its own encoding and its fonts; the tables of the module keyed by game path (the texture windows of `x2_texture_windows.cpp`, which come from the values the drawing code uses, and the sites of the defect register) checked against its files; its display field rate (`ZGameDiscSpec.field_rate_millihertz`) where it differs; and its saves, which are kept apart from those of the North American program. Episode I's saves, which the North American program looks into, are not offered to another program.
 

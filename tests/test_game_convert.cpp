@@ -205,6 +205,8 @@ int main(int argc, char **argv) {
     episode2_disc(dir / "x2_mixed", "SLUS_208.92", 2); /* disc 1's boot program with disc 2's story */
     episode2_disc(dir / "x2_japan_disc1", "SLPS_253.68", 1, 100, true);
     episode2_disc(dir / "x2_japan_disc2", "SLPS_253.69", 2, 100, true);
+    episode2_disc(dir / "x2_box_disc1", "SLPS_253.66", 1, 100, true);
+    episode2_disc(dir / "x2_box_disc2", "SLPS_253.67", 2, 100, true);
     episode2_disc(dir / "x2_europe_disc1", "SLES_820.34", 1, 101);
     episode3_disc(dir / "x3_disc1", "SLUS_213.89", 1);
     episode3_disc(dir / "x3_disc2", "SLUS_214.17", 2);
@@ -537,6 +539,27 @@ int main(int argc, char **argv) {
         result = build_game_render_pack(&x2_game_converter, x2_folder.string(), control);
         ZTEST_CHECK(result.outcome == ConvertOutcome::Ready && result.render_built);
         ZTEST_CHECK(game_data_state(&x2, x2_folder.string()).can_start());
+    }
+    {
+        /* Each Premium Box disc has its own product code and uses the Japanese program. */
+        const auto folder = dir / "data" / "x2_box";
+        std::filesystem::create_directories(folder);
+        for (int i = 0; i < 2; ++i) {
+            DiscMatch m;
+            match_disc((dir / (i ? "x2_box_disc2" : "x2_box_disc1")).string(), games, m);
+            ZTEST_CHECK_EQ(m.game, 1);
+            ZTEST_CHECK_EQ(m.identity.disc, i);
+            ZTEST_CHECK_STR(m.identity.release, (i ? "SLPS-25367" : "SLPS-25366"));
+            ZTEST_CHECK_STR(m.identity.program, "SLPS-25368");
+            ZTEST_CHECK(m.identity.complete && m.identity.supported);
+            const auto result = convert_game_disc(m, &x2_game_converter, folder.string(), ConvertControl{});
+            ZTEST_CHECK(result.outcome == ConvertOutcome::Ready);
+        }
+        const auto state = game_data_state(&x2, folder.string());
+        ZTEST_CHECK(state.can_start() && !state.unsupported());
+        ZTEST_CHECK_STR(state.identity.program, "SLPS-25368");
+        ZTEST_CHECK(std::filesystem::exists(folder / "disc1.zpk"));
+        ZTEST_CHECK(std::filesystem::exists(folder / "disc2.zpk"));
     }
     {
         /* The Japanese discs of Episode II in a folder of their own: converted and started. */
