@@ -44,7 +44,8 @@ enum {
     ZP_NATIVE_WIN32 = 1,   /* a = HWND, b = HINSTANCE */
     ZP_NATIVE_X11 = 2,     /* a = Display*, b = Window as integer */
     ZP_NATIVE_WAYLAND = 3, /* a = wl_display*, b = wl_surface* */
-    ZP_NATIVE_METAL = 4    /* a = CAMetalLayer* */
+    ZP_NATIVE_METAL = 4,   /* a = CAMetalLayer* */
+    ZP_NATIVE_HORIZON = 5  /* a = libnx NWindow* */
 };
 
 typedef struct ZpNativeHandle {

@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <set>
 #include <string>
 #include <utility>
@@ -471,6 +472,9 @@ int zpk_writer_finish(ZpkWriter *w) {
  * pages in the system's file cache only, and several threads read one pack at the same time
  * because no read moves a shared file position. */
 struct ZpkPack {
+#ifdef __SWITCH__
+    mutable std::mutex read_mutex;
+#endif
     uint64_t size = 0;
     uint64_t generation = 0; /* a number no other pack of this process has had */
 #ifdef _WIN32
@@ -531,7 +535,14 @@ static bool read_at(const ZpkPack *pack, uint64_t position, void *out, size_t si
         if (!ReadFile(pack->file, dst, want, &got, &at) || got == 0)
             return false;
 #else
+#ifdef __SWITCH__
+        std::lock_guard<std::mutex> lock(pack->read_mutex);
+        if (lseek(pack->fd, static_cast<off_t>(position), SEEK_SET) < 0)
+            return false;
+        ssize_t got = read(pack->fd, dst, std::min<size_t>(size, 1u << 30));
+#else
         ssize_t got = pread(pack->fd, dst, std::min<size_t>(size, 1u << 30), static_cast<off_t>(position));
+#endif
         if (got < 0 && errno == EINTR)
             continue;
         if (got <= 0)

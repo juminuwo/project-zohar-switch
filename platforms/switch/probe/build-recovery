@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p out
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/src:ro" -v "$PWD/out:/out" --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec '
+cd /tmp
+cp -r "$DEVKITPRO/examples/switch/graphics/simplegfx" gpu-recover
+cd gpu-recover
+rm source/*.c
+cp /src/recover.c source/
+make APP_TITLE="GPU recovery" APP_AUTHOR="Local" APP_VERSION=0.1.0
+cp gpu-recover.nro /out/
+'

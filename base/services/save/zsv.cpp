@@ -1,3 +1,4 @@
+#include <cerrno>
 #include "zohar/zsv.h"
 
 #include "zohar/zlog.h"
@@ -110,10 +111,23 @@ struct ZsvStore {
      * payload's alone; sections, when asked for, are read from a valid file and a damaged one is left
      * out. */
     int load(const std::filesystem::path &file, std::vector<uint8_t> *payload, uint64_t *time,
-             std::vector<Section> *sections = nullptr) const {
+             std::vector<Section> *sections = nullptr, bool recover = true) const {
         if (sections)
             sections->clear();
         std::FILE *f = std::fopen(file.string().c_str(), "rb");
+#ifdef __SWITCH__
+        // A verified .tmp and missing primary can result from power loss
+        // between the two renames. A backup alone means the slot is absent.
+        if (recover && !f && errno == ENOENT && file.extension() == ".zsav") {
+            std::string pending = file.string() + ".tmp";
+            std::string previous = file.string() + ".bak";
+            if (load(pending, nullptr, nullptr) == ZSV_SLOT_VALID &&
+                std::rename(pending.c_str(), file.string().c_str()) == 0)
+                f = std::fopen(file.string().c_str(), "rb");
+            else if (std::error_code ec; std::filesystem::exists(pending, ec))
+                f = std::fopen(previous.c_str(), "rb");
+        }
+#endif
         if (!f)
             return ZSV_SLOT_ABSENT;
         uint8_t header[kHeaderSize];
@@ -292,6 +306,27 @@ int zsv_slot_write_sections(ZsvStore *s, int slot, const void *block, uint32_t s
         std::remove(temp.string().c_str());
         return Z_ERROR_IO;
     }
+#ifdef __SWITCH__
+    // The Switch SD filesystem cannot hard-link or rename over an existing file.
+    // The newly written file is already verified. Keep a valid primary or backup
+    // at every step, including the interval between the two renames.
+    int current = s->load(final_path, nullptr, nullptr, nullptr, false);
+    bool moved = current == ZSV_SLOT_VALID || current == ZSV_SLOT_OTHER_DATA_SET;
+    if (moved) {
+        if (std::remove(backup.string().c_str()) && errno != ENOENT)
+            return Z_ERROR_IO;
+        if (std::rename(final_path.string().c_str(), backup.string().c_str()))
+            return Z_ERROR_IO;
+    } else if (current == ZSV_SLOT_CORRUPT && std::remove(final_path.string().c_str())) {
+        return Z_ERROR_IO;
+    }
+    if (std::rename(temp.string().c_str(), final_path.string().c_str())) {
+        if (moved)
+            std::rename(backup.string().c_str(), final_path.string().c_str());
+        return Z_ERROR_IO;
+    }
+    return Z_OK;
+#else
     std::error_code ec;
     /* The current slot file, if it is good, becomes the backup, also when it belongs to another data
      * set. A damaged one does not replace a good backup. The backup is made as a second name of the
@@ -318,12 +353,18 @@ int zsv_slot_write_sections(ZsvStore *s, int slot, const void *block, uint32_t s
     }
     std::filesystem::rename(temp, final_path, ec);
     return ec ? Z_ERROR_IO : Z_OK;
+#endif
 }
 
 int zsv_slot_delete(ZsvStore *s, int slot) {
     if (!s->has(slot))
         return Z_ERROR_RANGE;
     std::error_code ec;
+#ifdef __SWITCH__
+    std::filesystem::remove(s->path(slot, ".tmp"), ec);
+    if (ec)
+        return Z_ERROR_IO;
+#endif
     bool existed = std::filesystem::remove(s->path(slot, ""), ec);
     existed = std::filesystem::remove(s->path(slot, ".bak"), ec) || existed;
     return existed ? Z_OK : Z_ERROR_NOT_FOUND;

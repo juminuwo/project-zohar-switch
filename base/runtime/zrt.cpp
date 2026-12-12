@@ -228,8 +228,13 @@ int zrt_coop_run(ZrtCoop *c) {
     int reason = c->exit_reason;
     lock.unlock();
     /* The game threads never unwind: a session ends with its process. */
+#ifdef __SWITCH__
+    // devkitPro pthread_detach returns ENOSYS. On Switch the parked threads
+    // stay owned by the process-lifetime cooperative scheduler.
+#else
     for (std::thread &t : c->threads)
         t.detach();
+#endif
     return reason;
 }
 

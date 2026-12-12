@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -eu
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/build:/work" -w /work --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec '
+cmake -S sdl3-nx -B nx/sdl-build -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_VULKAN=OFF
+cmake --build nx/sdl-build -j3
+cmake --install nx/sdl-build --prefix /work/nx/prefix'

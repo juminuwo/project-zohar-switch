@@ -276,6 +276,13 @@ UiLanguage ui_resolve_language(const char *setting, const char *system_languages
 }
 
 std::string ui_apply_language(const char *setting, int log) {
+#ifdef __SWITCH__
+    // The port UI has a built-in translation. Game text comes from the disc packs.
+    (void)setting;
+    zstr_use_english();
+    zlog_write(log, ZLOG_INFO, "interface language en (built in)");
+    return "en";
+#else
     char system[256] = "";
     zp_preferred_languages(system, sizeof(system));
     UiLanguage language = ui_resolve_language(setting, system);
@@ -302,6 +309,7 @@ std::string ui_apply_language(const char *setting, int log) {
     }
     zlog_write(log, ZLOG_INFO, "interface language %s (%s)", language.code.c_str(), language.path.c_str());
     return language.code;
+#endif
 }
 
 std::string ui_apply_language_from_settings(int log) {

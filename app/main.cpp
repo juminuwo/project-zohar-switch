@@ -26,7 +26,11 @@
 #include <cstring>
 
 const std::vector<const ZGameModule *> &app_games() {
+#ifdef __SWITCH__
+    static const std::vector<const ZGameModule *> games = {&x2_game_module};
+#else
     static const std::vector<const ZGameModule *> games = {&x1_game_module, &x2_game_module, &x3_game_module};
+#endif
     return games;
 }
 
@@ -243,7 +247,11 @@ const char kHelp[] = "Usage: zohar [options]\n"
 
 } // namespace
 
+#ifdef __SWITCH__
+extern "C" int zohar_switch_main(int argc, char **argv) {
+#else
 int main(int argc, char **argv) {
+#endif
     zp_attach_console();
     zlog_add_console_sink();
     AppArgs args;

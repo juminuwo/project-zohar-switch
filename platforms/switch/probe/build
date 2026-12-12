@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p out
+./compile-shaders
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/src:ro" -v "$PWD/out:/out" --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec '
+cd /tmp
+cp -r "$DEVKITPRO/examples/switch/graphics/simplegfx" gpu-probe
+cd gpu-probe
+rm source/*.c
+cp /src/probe.c /src/present.h /src/card.h /out/vs.h /out/fs.h source/
+spirv-val /out/vs.spv
+spirv-val /out/fs.spv
+glslangValidator -V /src/probe.comp -o /out/probe.spv
+spirv-val /out/probe.spv
+glslangValidator -V /src/probe.comp --vn compute_code -o source/compute.h
+cp source/compute.h /out/
+cp -r "$DEVKITPRO/portlibs/switch/include/"{vk_video,vulkan} /out/
+make -j2 APP_TITLE="GPU probe" APP_AUTHOR="Local" APP_VERSION=0.4.0 LIBS="-Wl,--wrap=__nx_win_exit -Wl,--start-group -lvulkan -lEGL -lGLESv2 -lglapi -lmesa_util_c11 -lblake3 -lmesa_util -lmesa_util_simd -lxmlconfig -Wl,--end-group -lexpat -lz -lzstd -lnx -lstdc++ -lm"
+cp gpu-probe.{nro,elf} /out/
+'
+cc -Wall -Wextra -Werror -std=gnu17 -O2 -Iout probe.c -lvulkan -o out/host
+out/host | tee out/host.log

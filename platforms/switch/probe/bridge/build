@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p out/wgpu
+docker run --rm -v "$PWD/out/native:/native:ro" -v "$PWD/out/bevy:/bevy:ro" -v "$PWD/bridge:/bridge:ro" -v "$PWD/out/wgpu:/work" -v "$PWD/out/cargo:/cargo" -e CARGO_HOME=/cargo -e CARGO_TARGET_DIR=/work/target -w /tmp --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec '
+cp -r /native /tmp/native
+cd /tmp/native
+export RUSTUP_TOOLCHAIN=nightly-2026-09-08
+mkdir -p .cargo
+cp /bridge/config.toml .cargo/config.toml
+cat /bridge/surface.rs >> src/lib.rs
+sed -i "s/\"cdylib\", //;s/29\.0\.1/29.0.4/g" Cargo.toml
+std="$(rustc --print sysroot)/lib/rustlib/src/rust/library"
+cargo update -p libc --manifest-path "$std/Cargo.toml" --precise 0.2.190
+grep -A2 "^name = \"libc\"" "$std/Cargo.lock"
+cargo build --profile release -j 6 -Zbuild-std=core,alloc,std,panic_abort -Zjson-target-spec --target /bevy/aarch64-nintendo-horizon.json --no-default-features --features wgsl,vulkan
+'

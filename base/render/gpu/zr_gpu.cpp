@@ -9,6 +9,9 @@
 
 #include <webgpu/webgpu.h>
 #include <webgpu/wgpu.h>
+#ifdef __SWITCH__
+extern "C" WGPUSurface probeCreateSurface(WGPUInstance, void *);
+#endif
 
 #ifdef _WIN32
 #include <SDL3/SDL_filesystem.h>
@@ -3372,6 +3375,9 @@ int open_adapter(ZrGpuDevice *d, const ZpNativeHandle *native_window, WGPUInstan
         reason = ZR_GPU_FAIL_NO_ADAPTER;
 
     if (!reason && native_window && native_window->kind != ZP_NATIVE_NONE) {
+#ifdef __SWITCH__
+        d->surface = probeCreateSurface(d->instance, native_window->a);
+#else
         WGPUSurfaceDescriptor surface_desc = WGPU_SURFACE_DESCRIPTOR_INIT;
         WGPUSurfaceSourceWaylandSurface wayland = WGPU_SURFACE_SOURCE_WAYLAND_SURFACE_INIT;
         WGPUSurfaceSourceXlibWindow xlib = WGPU_SURFACE_SOURCE_XLIB_WINDOW_INIT;
@@ -3400,6 +3406,7 @@ int open_adapter(ZrGpuDevice *d, const ZpNativeHandle *native_window, WGPUInstan
         default: break;
         }
         d->surface = wgpuInstanceCreateSurface(d->instance, &surface_desc);
+#endif
         if (!d->surface)
             reason = ZR_GPU_FAIL_SURFACE;
     }

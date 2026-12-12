@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source platforms/switch/environment
+umask 077
+node platforms/switch/network.cjs build/nx/stage-network.h
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/platforms/switch:/src:ro" -v "$PWD/build/nx:/out" --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec '
+cd /tmp
+cp -r "$DEVKITPRO/examples/switch/graphics/simplegfx" x2-stage
+cd x2-stage
+rm source/*.c
+cp /src/stage.c /out/packs.h /out/stage-network.h source/
+make -j2 APP_TITLE="Episode II local data" APP_AUTHOR="Local" APP_VERSION=0.1
+cp x2-stage.nro /out/'
+cd build/nx
+docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD:/out:ro" -w /out --entrypoint /opt/devkitpro/tools/bin/nxlink ghcr.io/autorunhq/switch-dev:2026.10.01 -a "${SWITCH_IP:?Set SWITCH_IP}" -p zohar-test/stage.nro x2-stage.nro

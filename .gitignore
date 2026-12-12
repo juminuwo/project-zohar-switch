@@ -32,6 +32,18 @@
 !/tools/
 !/tools/**
 
+# Horizon port sources and build scripts
+!/platforms/
+!/platforms/switch/
+!/platforms/switch/*
+!/platforms/switch/probe/**
+/platforms/switch/probe/out/
+/platforms/switch/probe/shaders/target/
+/platforms/switch/local.env
+*.nro
+*.nacp
+*.elf
+
 # Never tracked
 plan/
 /build/

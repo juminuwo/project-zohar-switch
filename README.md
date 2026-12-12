@@ -1,5 +1,7 @@
 # Project Zohar
 
+This fork adds experimental Nintendo Switch support for Episode II with Japanese disc data. See the [Switch build guide](platforms/switch/README.md) and [debugging notes](platforms/switch/DEBUGGING.md). The desktop project is [upstream](https://github.com/OpokXeno/project-zohar).
+
 Project Zohar is an unofficial PC port of the decompiled code of the *Xenosaga* trilogy for the PlayStation 2.
 
 > **No game data is included in this repository or in any release.** You need your own legally obtained copy of the games. Project Zohar is an independent project and is not affiliated with the games' developers or publishers.

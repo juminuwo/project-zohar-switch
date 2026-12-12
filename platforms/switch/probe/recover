@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+if ss -Hln 'sport = :28771' | grep -q LISTEN; then
+    echo 'Stop the previous nxlink with Ctrl+C first.'
+    exit 1
+fi
+docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/out:/out:ro" -w /out --entrypoint /usr/bin/stdbuf ghcr.io/autorunhq/switch-dev:2026.10.01 -oL -eL /opt/devkitpro/tools/bin/nxlink -a "${SWITCH_IP:?Set SWITCH_IP}" -s -p gpu-recover/gpu-recover.nro gpu-recover.nro 2>&1 | tee "out/recover-$(date +%Y%m%d-%H%M%S).log"

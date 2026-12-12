@@ -3,6 +3,9 @@
 #include "zohar/zlog.h"
 
 #include <SDL3/SDL.h>
+#ifdef __SWITCH__
+extern "C" void *zohar_switch_window(void);
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -241,8 +244,15 @@ ZpWindow *zp_window_create(const ZpWindowDesc *desc) {
         flags |= SDL_WINDOW_HIDDEN;
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, desc->title ? desc->title : "");
+#ifdef __SWITCH__
+    // wgpu owns the native window. SDL otherwise creates a competing EGL surface.
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 1280);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 720);
+#else
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, desc->width);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, desc->height);
+#endif
     SDL_DisplayID display = display_id_at(desc->display);
     /* A remembered place is used when its top left corner (and so the title bar) is on a
      * display: a display that was unplugged since must not leave the window out of sight. */
@@ -411,7 +421,11 @@ int zp_window_native_handle(ZpWindow *w, ZpNativeHandle *out) {
     out->kind = ZP_NATIVE_NONE;
     out->a = nullptr;
     out->b = 0;
-#if defined(SDL_PLATFORM_WIN32)
+#if defined(__SWITCH__)
+    out->a = zohar_switch_window();
+    if (out->a)
+        out->kind = ZP_NATIVE_HORIZON;
+#elif defined(SDL_PLATFORM_WIN32)
     SDL_PropertiesID props = SDL_GetWindowProperties(w->window);
     out->a = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
     out->b =
@@ -653,6 +667,27 @@ bool zp_quit_waiting(void) {
 }
 
 int zp_poll_event(ZpEvent *out) {
+#ifdef __SWITCH__
+    // A held chord lets a player finish the session without a keyboard.
+    static SDL_JoystickID candidate = 0;
+    static Uint64 held_since = 0;
+    if (candidate) {
+        SDL_Gamepad *pad = SDL_GetGamepadFromID(candidate);
+        if (!pad || !SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK) ||
+            !SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START)) {
+            held_since = 0;
+            candidate = 0;
+        } else if (!held_since) {
+            held_since = SDL_GetTicks();
+        } else if (SDL_GetTicks() - held_since >= 2000) {
+            held_since = 0;
+            candidate = 0;
+            *out = {};
+            out->type = ZP_EVENT_QUIT;
+            return 1;
+        }
+    }
+#endif
     while (SDL_PollEvent(&g.last_event)) {
         end_window_hold();
         const SDL_Event &e = g.last_event;
@@ -729,6 +764,11 @@ int zp_poll_event(ZpEvent *out) {
             return 1;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
+#ifdef __SWITCH__
+            if (e.gbutton.down && (e.gbutton.button == SDL_GAMEPAD_BUTTON_BACK ||
+                                   e.gbutton.button == SDL_GAMEPAD_BUTTON_START))
+                candidate = e.gbutton.which;
+#endif
             out->type = ZP_EVENT_GAMEPAD_BUTTON;
             out->a = static_cast<int>(e.gbutton.which);
             out->b = e.gbutton.button;
@@ -867,7 +907,11 @@ void zp_wall_clock(ZpDateTime *out) {
 }
 
 int zp_path(int which, char *out, size_t size) {
+#ifdef __SWITCH__
+    const char *base = "romfs:/";
+#else
     const char *base = SDL_GetBasePath();
+#endif
     std::string exe_dir = base ? base : "./";
     if (which == ZP_PATH_EXECUTABLE)
         return copy_path(exe_dir, out, size);
@@ -1015,7 +1059,7 @@ void zp_process_lower(ZpProcess *process) {
         SetPriorityClass(handle, IDLE_PRIORITY_CLASS);
         CloseHandle(handle);
     }
-#else
+#elif !defined(__SWITCH__)
     setpriority(PRIO_PROCESS, static_cast<id_t>(pid), 19);
 #endif
 }
@@ -1055,6 +1099,9 @@ bool zp_parent_running(void) {
     AllowSetForegroundWindow(GetProcessId(g_parent));
     return true;
 }
+#elif defined(__SWITCH__)
+void zp_parent_watch(void) {}
+bool zp_parent_running(void) { return false; }
 #else
 static pid_t g_parent = 0;
 

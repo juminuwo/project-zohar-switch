@@ -168,6 +168,8 @@ uint64_t process_cpu_ns() {
     const uint64_t kernel_units = (static_cast<uint64_t>(kernel.dwHighDateTime) << 32) | kernel.dwLowDateTime;
     const uint64_t user_units = (static_cast<uint64_t>(user.dwHighDateTime) << 32) | user.dwLowDateTime;
     return (kernel_units + user_units) * 100;
+#elif defined(__SWITCH__)
+    return 0; /* No process CPU clock in libnx. */
 #else
     std::timespec t = {};
     if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) != 0)

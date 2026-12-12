@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source platforms/switch/environment
+case "${1:-boot}" in
+  boot) fixture=romfs ;;
+  field) fixture=field-romfs ;;
+  battle) fixture=battle-romfs ;;
+  sd-boot|sd-field|sd-battle|sd-start|sd-hd|sd-480|play-480|play-hd|play) fixture=$1 ;;
+  *) echo "usage: $0 [boot|field|battle|sd-boot|sd-field|sd-battle|sd-start|sd-hd|sd-480|play-480|play-hd|play]" >&2; exit 2 ;;
+esac
+if [[ "$fixture" == sd-start ]]; then node platforms/switch/new-game.cjs; fi
+if [[ "$fixture" != play* ]]; then node platforms/switch/network.cjs build/nx/diagnostic-network.h; fi
+docker run --rm -e FIXTURE="$fixture" --network none --user "$(id -u):$(id -g)" -v "$PWD:/src:ro" -v "$PWD/build/nx:/src/build/nx" -v "$SWITCH_PROBE_ROOT:/probe:ro" -w /src --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec '
+umask 077
+output=build/nx/x2
+if [[ "$FIXTURE" == field-romfs ]]; then output=build/nx/x2-field; fi
+if [[ "$FIXTURE" == battle-romfs ]]; then output=build/nx/x2-battle; fi
+lib=$DEVKITPRO/portlibs/switch/lib
+nx=$DEVKITPRO/libnx
+prefix=aarch64-none-elf
+if ! test -s build/nx/libdriver.a; then
+    $prefix-nm -g --defined-only "$lib/libvulkan.a" 2>/dev/null | awk "NF==3 && \$3 ~ /^vk[A-Z]/ {print \$3}" | sort -u >/tmp/keep
+    $prefix-ld -r --force-group-allocation -o /tmp/driver.o $(sed "s/^/-u /" /tmp/keep) "$lib/libvulkan.a"
+    $prefix-objcopy --keep-global-symbols=/tmp/keep /tmp/driver.o
+    $prefix-ar rcs build/nx/libdriver.a /tmp/driver.o
+fi
+# Explicitly place the two writable overlay regions before the standard data/BSS.
+sed -e "/^[[:space:]]*\\*(\\.data \\.data\\.\\*/i \\        __start_x2ov01d = .; KEEP(*(x2ov01d)) __stop_x2ov01d = .; __start_x2ov02d = .; KEEP(*(x2ov02d)) __stop_x2ov02d = .;" -e "/^[[:space:]]*\\*(\\.bss \\.bss\\.\\*/i \\        __start_x2ov01b = .; KEEP(*(x2ov01b)) __stop_x2ov01b = .; __start_x2ov02b = .; KEEP(*(x2ov02b)) __stop_x2ov02b = .;" "$nx/switch.ld" >/tmp/x2.ld
+grep -q __start_x2ov01b /tmp/x2.ld
+sed "s|%:getenv(DEVKITPRO /libnx/switch.ld)|/tmp/x2.ld|" "$nx/switch.specs" >/tmp/x2.specs
+arch="-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE"
+extra=""
+if [[ "$FIXTURE" == field-romfs ]]; then extra="-DZOHAR_FIELD"; fi
+if [[ "$FIXTURE" == battle-romfs ]]; then extra="-DZOHAR_BATTLE"; fi
+title="Episode II test"
+case "$FIXTURE" in
+  sd-*|play-480|play-hd|play)
+    output=build/nx/x2-$FIXTURE
+    extra="-DZOHAR_SD"
+    case "$FIXTURE" in
+      sd-boot) extra="$extra -DZOHAR_CHECK_SAVE" ;;
+      sd-start) extra="$extra -DZOHAR_START" ;;
+      sd-field) extra="$extra -DZOHAR_FIELD" ;;
+      sd-battle) extra="$extra -DZOHAR_BATTLE" ;;
+      sd-hd) extra="$extra -DZOHAR_BATTLE -DZOHAR_720P" ;;
+      sd-480) extra="$extra -DZOHAR_BATTLE -DZOHAR_480P" ;;
+      play-480) extra="$extra -DZOHAR_PLAY -DZOHAR_480P"; title="Episode II JP 480p" ;;
+      play-hd) extra="$extra -DZOHAR_PLAY -DZOHAR_720P"; title="Episode II JP 720p" ;;
+      play) extra="$extra -DZOHAR_PLAY"; title="Episode II JP" ;;
+    esac
+    if [[ "$FIXTURE" == sd-start ]]; then
+        mkdir -p build/nx/sd-start-romfs
+        cp build/nx/new-game.zrec build/nx/sd-start-romfs/
+        FIXTURE=sd-start-romfs
+    else
+    FIXTURE=sd-romfs
+    fi
+    mkdir -p build/nx/$FIXTURE
+    cp build/dev/app/x2.project.zpk build/nx/$FIXTURE/
+    cp -r build/dev/app/lang build/nx/$FIXTURE/
+    ;;
+esac
+$prefix-gcc $arch $extra -D__SWITCH__ -Ibuild/nx -Ibase/include -I"$nx/include" -O2 -c platforms/switch/entry.c -o /tmp/entry.o
+$prefix-g++ $arch -specs=/tmp/x2.specs -Wl,--wrap=__nx_win_exit,--wrap=threadCreate,-Map=$output.map -o $output.elf /tmp/entry.o @build/nx/objects.rsp -L"$lib" -L"$nx/lib" -Wl,--start-group build/nx/prefix/lib/libSDL3.a /probe/out/wgpu/target/aarch64-nintendo-horizon/release/libwgpu_native.a build/nx/libdriver.a -lavformat -lavcodec -lswresample -lavutil -ldav1d -lfreetype -lharfbuzz -lpng -lbz2 -llz4 -lEGL -lGLESv2 -lglapi -lmesa_util_c11 -lblake3 -lmesa_util -lmesa_util_simd -lxmlconfig -lexpat -lz -lzstd -ldeko3d -lnx -lstdc++ -lm -Wl,--end-group
+nacptool --create "$title" Local 0.1 /tmp/x2.nacp
+elf2nro $output.elf $output.nro --icon="$nx/default_icon.jpg" --nacp=/tmp/x2.nacp --romfsdir=build/nx/$FIXTURE'

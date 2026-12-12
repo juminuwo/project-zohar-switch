@@ -1,0 +1,10 @@
+[env]
+CC_aarch64_nintendo_horizon = "aarch64-none-elf-gcc"
+CFLAGS_aarch64_nintendo_horizon = "-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE"
+BINDGEN_EXTRA_CLANG_ARGS = "--target=aarch64-none-elf -isystem /opt/devkitpro/devkitA64/aarch64-none-elf/include"
+[patch.crates-io]
+libc = {path="/bevy/patches/libc"}
+raw-window-handle = {path="/bevy/patches/raw-window-handle"}
+wgpu-core = {path="/bevy/patches/wgpu-core"}
+wgpu-hal = {path="/bevy/patches/wgpu-hal"}
+wgpu-core-deps-windows-linux-android = {path="/bevy/patches/wgpu-core-deps-windows-linux-android"}

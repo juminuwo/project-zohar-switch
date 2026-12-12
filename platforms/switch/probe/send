@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+case ${1:-vulkan} in
+    vulkan) app=gpu-probe ;;
+    wgpu) app=wgpu-probe ;;
+    *) echo "Usage: ./send [vulkan or wgpu]"; exit 2 ;;
+esac
+test -s "out/$app.nro"
+if ss -Hln "sport = :28771" | grep -q LISTEN; then echo "Stop the previous nxlink with Ctrl+C first."; exit 1; fi
+docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/out:/out:ro" -w /out --entrypoint /usr/bin/stdbuf ghcr.io/autorunhq/switch-dev:2026.10.01 -oL -eL /opt/devkitpro/tools/bin/nxlink -a "${SWITCH_IP:?Set SWITCH_IP}" -s -p "$app/$app.nro" "$app.nro" 2>&1 | tee "out/switch-$(date +%Y%m%d-%H%M%S).log"

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+base="$PWD/build/reference"
+mkdir -p "$base/check"
+name=$1
+shift
+SDL_AUDIODRIVER=dummy timeout 180 build/dev/app/zohar --game x2 --data-dir "$base" --backend vulkan --resolution original --hidden --step --capture "$base/check/$name-%d.png" --state-hash --report "$base/check/$name.json" "$@" >"$base/check/$name.log" 2>&1
+tail -3 "$base/check/$name.log"

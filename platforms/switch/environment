@@ -1,0 +1,5 @@
+# Sourced from the project root by the Switch build and deployment scripts.
+if [[ -f platforms/switch/local.env ]]; then
+    source platforms/switch/local.env
+fi
+export SWITCH_PROBE_ROOT="${SWITCH_PROBE_ROOT:-$PWD/platforms/switch/probe}"

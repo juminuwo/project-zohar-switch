@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source platforms/switch/environment
+cd "$(dirname "$0")/../../build/nx"
+umask 077
+target=zohar-test/x2.nro
+mode=${1:-boot}
+case "$mode" in
+  boot) nro=x2.nro ;;
+  field|battle|sd-boot|sd-field|sd-battle|sd-start|sd-hd|sd-480) nro=x2-$mode.nro ;;
+  play|play-480|play-hd) nro=x2-$mode.nro; target=zohar-test/episode2.nro ;;
+  *) echo "Unknown diagnostic"; exit 2 ;;
+esac
+test -s "$nro"
+docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD:/out:ro" -w /out --entrypoint /opt/devkitpro/tools/bin/nxlink ghcr.io/autorunhq/switch-dev:2026.10.01 -a "${SWITCH_IP:?Set SWITCH_IP}" -p "$target" "$nro"
+if [[ "$mode" != play* ]]; then
+  node ../../platforms/switch/read-log.cjs | tee "console-$(date +%Y%m%d-%H%M%S).log"
+fi

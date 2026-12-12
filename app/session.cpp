@@ -1184,6 +1184,10 @@ void register_input_actions(Session *s) {
 
 } // namespace
 
+#ifdef __SWITCH__
+extern "C" void zohar_switch_audio_stats(void);
+#endif
+
 int app_run_session(const AppArgs &args) {
     /* The game's address range comes first, before anything else takes address space. */
     if (zmem_reserve(ZMEM_DEFAULT_RANGE) != Z_OK) {
@@ -1228,11 +1232,19 @@ int app_run_session(const AppArgs &args) {
         display_own_shader_cache();
     log_file_start("zohar", s.log);
 
-    char folder[1024];
     std::string settings_path;
+#ifndef __SWITCH__
+    char folder[1024];
     if (zp_path(ZP_PATH_CONFIG, folder, sizeof(folder)) == Z_OK)
         settings_path = std::string(folder) + "settings.toml";
+#else
+    // Automated hardware runs start from defaults and leave saved settings untouched.
+    zlog_write(s.log, ZLOG_INFO, "Using default Switch settings");
+#endif
     ui_strings_register();
+#ifdef __SWITCH__
+    zlog_write(s.log, ZLOG_INFO, "Registered UI strings");
+#endif
     ZcfgRegistry *settings = zcfg_registry_create();
     DisplayOptions display_options;
     display_register_options(settings, &display_options);
@@ -1240,10 +1252,16 @@ int app_run_session(const AppArgs &args) {
     audio_register_options(settings, &audio_options);
     UiOptions ui_options;
     ui_register_options(settings, &ui_options);
+#ifdef __SWITCH__
+    zlog_write(s.log, ZLOG_INFO, "Registered display, sound and interface options");
+#endif
     /* The game's controls name the bindings in the file. */
     zi_set_actions(game->input_actions, game->input_action_count);
     InputOptions input_options;
     input_register_options(settings, settings_path.c_str(), &input_options, app_input_games());
+#ifdef __SWITCH__
+    zlog_write(s.log, ZLOG_INFO, "Registered controls");
+#endif
     SpeedOptions speed_options;
     speed_register_options(settings, &speed_options);
     if (game->register_options)
@@ -1272,6 +1290,9 @@ int app_run_session(const AppArgs &args) {
         overrides.push_back("video.backend=" + args.backend);
     DisplayOverrides overridden;
     display_apply_overrides(settings, overrides, &overridden, s.log);
+#ifdef __SWITCH__
+    zlog_write(s.log, ZLOG_INFO, "Applied display options");
+#endif
     /* The interface language now, so that every failure below has its text in it (ui_start
      * follows its changes later). */
     ui_apply_language(zcfg_get_string(ui_options.language), s.log);
@@ -1280,9 +1301,15 @@ int app_run_session(const AppArgs &args) {
     const uint64_t packs_start = zp_time_ns();
     const uint64_t resident_before_packs = perf_resident_kib();
     ZfsSystem *files = zfs_create(2);
+#ifdef __SWITCH__
+    zlog_write(s.log, ZLOG_INFO, "File workers started");
+#endif
     zfs_set_reads_complete_at_poll(files, args.step);
     std::string pack = args.pack.empty() ? app_pack_path(game) : args.pack;
     int mounted = zfs_mount_pack(files, pack.c_str(), 0, nullptr);
+#ifdef __SWITCH__
+    zlog_write(s.log, ZLOG_INFO, "Main pack result %d", mounted);
+#endif
     if (mounted != Z_OK) {
         zlog_write(s.log, ZLOG_ERROR, "the game data is missing or damaged: %s (%d)", pack.c_str(), mounted);
         report_start_failure(args, "session.start.no_data", true, s.log);
@@ -1293,7 +1320,12 @@ int app_run_session(const AppArgs &args) {
      * does not follow are not started unless the user forces it. */
     ZGameDataIdentity data_identity = {};
     const size_t name_at = pack.find_last_of("/\\") + 1;
+#ifdef __SWITCH__
+    // The converter appends a slash. libnx RomFS rejects empty path components.
+    const std::string data_folder = name_at ? pack.substr(0, name_at - 1) : std::string(".");
+#else
     const std::string data_folder = name_at ? pack.substr(0, name_at) : std::string("./");
+#endif
     if (pack.compare(name_at, std::string::npos, game->main_pack) == 0 && game->converter &&
         game->converter->data_identity && game->converter->data_identity(data_folder.c_str(), &data_identity) == Z_OK &&
         data_identity.program[0]) {
@@ -1317,6 +1349,12 @@ int app_run_session(const AppArgs &args) {
     } else {
         data_identity = ZGameDataIdentity{};
     }
+#ifdef __SWITCH__
+    if (std::string(data_identity.program) != "SLPS-25368") {
+        zlog_write(s.log, ZLOG_ERROR, "Japanese Episode II manifest required for this test");
+        return Z_EXIT_ERROR;
+    }
+#endif
     /* The packs of the game's discs, for a game that keeps one per disc. A disc that was not
      * converted is not an error here: the game asks for it when the play reaches it. */
     s.disc_packs =
@@ -1447,15 +1485,7 @@ int app_run_session(const AppArgs &args) {
     detectors_start(detector_start);
     /* The automatic save, with its debug action, before the actions of the command line are queued. */
     s.game_autosave = autosave_start(game, autosave_options, detector_start.deterministic, autosave_notify, &s, s.log);
-    /* Early exit after background threads (watchdog, render) have started: stop and join them
-     * before returning and tearing down stack state they reference. */
-    auto abort_start = [&]() {
-        detectors_end();
-        speed_stop();
-        if (s.input)
-            input_stop(s.input);
-        zdbg_freecam_set_platform(nullptr, nullptr);
-        zdbg_freecam_set_save(nullptr, nullptr);
+    auto release_graphics = [&]() {
         if (s.render)
             zr_context_finish(s.render);
         if (s.menu) {
@@ -1474,6 +1504,17 @@ int app_run_session(const AppArgs &args) {
             zp_window_destroy(s.window);
             s.window = nullptr;
         }
+    };
+    /* Early exit after background threads (watchdog, render) have started: stop and join them
+     * before returning and tearing down stack state they reference. */
+    auto abort_start = [&]() {
+        detectors_end();
+        speed_stop();
+        if (s.input)
+            input_stop(s.input);
+        zdbg_freecam_set_platform(nullptr, nullptr);
+        zdbg_freecam_set_save(nullptr, nullptr);
+        release_graphics();
         if (s.disc_packs) {
             disc_packs_destroy(s.disc_packs);
             s.disc_packs = nullptr;
@@ -1622,6 +1663,9 @@ int app_run_session(const AppArgs &args) {
         zreport_write(reason);
     /* The game's threads are parked now. The render thread draws and shows the last frame
      * and then waits for the end of the process, holding nothing a frame still needs. */
+#ifdef __SWITCH__
+    zohar_switch_audio_stats();
+#endif
     zr_context_finish(s.render);
     perf_stats_end(s.stats);
     /* The run may end right after the frame that a capture asks for. */
@@ -1667,6 +1711,11 @@ int app_run_session(const AppArgs &args) {
     display_restore_overrides(&overridden);
     if (!settings_path.empty())
         settings_save(settings, settings_path);
+#ifdef __SWITCH__
+    // Stop presentation and release the Vulkan surface before libnx closes NWindow.
+    release_graphics();
+    zp_shutdown();
+#endif
     /* The launcher that started the game comes to the front when it sees this status. Without one (the game was
      * started by itself, or the launcher was closed meanwhile) a new one opens, never in an automated run. */
     if (status == Z_EXIT_TO_LAUNCHER && !args.hidden && args.frame_limit == 0 && !zp_parent_running()) {

@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#ifdef __SWITCH__
+extern "C" char *fake_heap_start, *fake_heap_end;
+#endif
 #include <cstring>
 #include <deque>
 #include <iterator>
@@ -18,7 +21,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#else
+#elif !defined(__SWITCH__)
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -129,6 +132,8 @@ bool commit_to(size_t end) {
 #ifdef _WIN32
     if (!VirtualAlloc(g.base + g.committed, target - g.committed, MEM_COMMIT, PAGE_READWRITE))
         return false;
+#elif defined(__SWITCH__)
+    std::memset(g.base + g.committed, 0, target - g.committed);
 #else
     if (mprotect(g.base + g.committed, target - g.committed, PROT_READ | PROT_WRITE) != 0)
         return false;
@@ -149,7 +154,7 @@ void free_index_remove(uint32_t offset, uint32_t size) {
     }
 }
 
-#if defined(NDEBUG) && !defined(ZMEM_ASAN)
+#if defined(NDEBUG) && !defined(ZMEM_ASAN) && !defined(__SWITCH__)
 size_t os_page_size() {
     static const size_t page = []() -> size_t {
         size_t sz = 4096;
@@ -174,7 +179,7 @@ size_t os_page_size() {
 #endif
 
 void add_free(uint32_t offset, uint32_t size) {
-#if defined(NDEBUG) && !defined(ZMEM_ASAN)
+#if defined(NDEBUG) && !defined(ZMEM_ASAN) && !defined(__SWITCH__)
     const uint32_t orig_offset = offset;
     const uint32_t orig_size = size;
 #endif
@@ -197,7 +202,7 @@ void add_free(uint32_t offset, uint32_t size) {
     }
     g.blocks[offset] = {size, false, 0, nullptr, nullptr};
     g.free_by_size.emplace(size, offset);
-#if defined(NDEBUG) && !defined(ZMEM_ASAN)
+#if defined(NDEBUG) && !defined(ZMEM_ASAN) && !defined(__SWITCH__)
     /* Return newly freed full OS pages in large free runs to the OS without altering the VA
      * mapping, block offsets, or live allocations sharing boundary pages, and without re-advising
      * neighbour pages that were already free. */
@@ -397,6 +402,21 @@ int zmem_reserve(size_t range_size) {
      * the range, and a record that a later one reuses without clearing keeps parts of them in
      * bytes the later one leaves alone, so a replay leaves the same bytes in the range only when
      * the range lies at the same place. When that address is taken, the system chooses one. */
+#ifdef __SWITCH__
+    /* The application owns one contiguous libnx heap. Reserve the game at
+     * its upper end once, before creating any game or rendering threads. */
+    static uint8_t *arena = nullptr;
+    if (range_size > ZMEM_DEFAULT_RANGE)
+        return Z_ERROR_RANGE;
+    if (!arena) {
+        uintptr_t end = reinterpret_cast<uintptr_t>(fake_heap_end) & ~uintptr_t(4095);
+        if (end < reinterpret_cast<uintptr_t>(fake_heap_start) + 2 * ZMEM_DEFAULT_RANGE)
+            return Z_ERROR_OUT_OF_MEMORY;
+        arena = reinterpret_cast<uint8_t *>(end - ZMEM_DEFAULT_RANGE);
+        fake_heap_end = reinterpret_cast<char *>(arena);
+    }
+    void *p = arena;
+#else
     void *const preferred = reinterpret_cast<void *>(kPreferredBase);
 #ifdef _WIN32
     void *p = VirtualAlloc(preferred, range_size, MEM_RESERVE, PAGE_NOACCESS);
@@ -409,6 +429,7 @@ int zmem_reserve(size_t range_size) {
     void *p = mmap(preferred, range_size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (p == MAP_FAILED)
         return Z_ERROR_OUT_OF_MEMORY;
+#endif
 #endif
     g.base = static_cast<uint8_t *>(p);
     g.range = range_size;
@@ -440,6 +461,8 @@ void zmem_release(void) {
     ZMEM_UNPOISON(g.base, g.committed);
 #ifdef _WIN32
     VirtualFree(g.base, 0, MEM_RELEASE);
+#elif defined(__SWITCH__)
+    // The arena remains reserved until the homebrew process ends.
 #else
     munmap(g.base, g.range);
 #endif

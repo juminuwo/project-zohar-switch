@@ -13,6 +13,16 @@
 #include <string>
 #include <vector>
 
+#ifdef __SWITCH__
+static std::atomic<uint64_t> non_silent_buffers{0}, rejected_buffers{0};
+extern "C" void zohar_switch_audio_stats(void) {
+    zlog_write(zlog_channel("audio"), ZLOG_INFO, "SDL backend %s, non-silent buffers accepted %llu, rejected %llu",
+               SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "none",
+               static_cast<unsigned long long>(non_silent_buffers.load()),
+               static_cast<unsigned long long>(rejected_buffers.load()));
+}
+#endif
+
 struct ZaDevice {
     ZaBank *bank = nullptr;
     /* Null for a stepped device. Changed only by reopen, with stream_lock held; read by other threads
@@ -125,7 +135,15 @@ void SDLCALL feed(void *user, SDL_AudioStream *stream, int additional_amount, in
         d->buffer.resize(static_cast<size_t>(frames) * 2);
     za_bank_render(d->bank, d->buffer.data(), frames);
     apply_volume(d, frames);
+#ifdef __SWITCH__
+    if (!SDL_PutAudioStreamData(stream, d->buffer.data(), frames * 4))
+        rejected_buffers.fetch_add(1, std::memory_order_relaxed);
+    else if (std::any_of(d->buffer.begin(), d->buffer.begin() + frames * 2,
+                         [](int16_t sample) { return sample > 16 || sample < -16; }))
+        non_silent_buffers.fetch_add(1, std::memory_order_relaxed);
+#else
     SDL_PutAudioStreamData(stream, d->buffer.data(), frames * 4);
+#endif
     d->frames_given.fetch_add(static_cast<uint64_t>(frames));
     /* Mixing slower than the sound plays leaves the output without sound for the difference. */
     const uint64_t took = SDL_GetTicksNS() - start;

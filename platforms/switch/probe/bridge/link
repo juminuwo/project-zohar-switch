@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+xxd -i -n card_source card.wgsl >out/card_source.h
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/src:ro" -v "$PWD/out:/out" --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec '
+cd /tmp
+cp -r "$DEVKITPRO/examples/switch/graphics/simplegfx" wgpu-probe
+cd wgpu-probe
+rm source/*.c
+cp /src/bridge/main.c /src/bridge/compute.h source/
+cp /out/native/ffi/{wgpu.h,webgpu-headers/webgpu.h} source/
+cp /out/card_source.h source/card.h
+lib=$DEVKITPRO/portlibs/switch/lib
+prefix=aarch64-none-elf
+# Isolate the Rust runtime inside NVK from the one in wgpu.
+$prefix-nm -g --defined-only "$lib/libvulkan.a" 2>/dev/null | awk "NF==3 && \$3 ~ /^vk[A-Z]/ {print \$3}" | sort -u > keep
+$prefix-ld -r --force-group-allocation -o driver.o $(sed "s/^/-u /" keep) "$lib/libvulkan.a"
+$prefix-objcopy --keep-global-symbols=keep driver.o
+$prefix-ar rcs /tmp/libdriver.a driver.o
+make APP_TITLE="wgpu probe" APP_AUTHOR="Local" APP_VERSION=0.6.0 LIBS="-Wl,--wrap=__nx_win_exit,--wrap=threadCreate -Wl,--start-group /out/wgpu/target/aarch64-nintendo-horizon/release/libwgpu_native.a /tmp/libdriver.a -lEGL -lGLESv2 -lglapi -lmesa_util_c11 -lblake3 -lmesa_util -lmesa_util_simd -lxmlconfig -lexpat -lz -lzstd -lnx -lstdc++ -lm -Wl,--end-group"
+cp wgpu-probe.{elf,nro} /out/
+'

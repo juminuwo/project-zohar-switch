@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p out/cargo
+network=none
+cmd="cargo run --locked --offline --manifest-path shaders/Cargo.toml"
+if [[ ${1:-} == fetch ]]; then
+  network=bridge
+  cmd="cargo fetch --locked --manifest-path shaders/Cargo.toml"
+fi
+docker run --rm --network "$network" -v "$PWD:/work" -w /work -e CARGO_HOME=/work/out/cargo -e CARGO_TARGET_DIR=/work/out/target --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec "$cmd; if test -e out/vs.h; then chown $(id -u):$(id -g) out/{vs,fs}.{spv,h}; fi"

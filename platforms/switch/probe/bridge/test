@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+xxd -i -n card_source card.wgsl >out/card.h
+cc -O2 -Wall -Werror -Iout/linux/include/webgpu -Iout bridge/main.c -Lout/linux/lib -Wl,-rpath,"$PWD/out/linux/lib" -lwgpu_native -lX11 -o out/host-wgpu
+xvfb-run -a -s '-screen 0 1280x720x24' out/host-wgpu

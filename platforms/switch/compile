@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -eu
+source platforms/switch/environment
+node platforms/switch/generate.cjs
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/src:ro" -v "$PWD/build/nx:/src/build/nx" -v "$SWITCH_PROBE_ROOT:/probe:ro" -w /src --entrypoint bash ghcr.io/autorunhq/switch-dev:2026.10.01 -ec 'ninja -f build/nx/compile.ninja -j5 -k25'
